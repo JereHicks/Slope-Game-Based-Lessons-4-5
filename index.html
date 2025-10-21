@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pumpkin Toss — Level 1</title>
+<style>
+  :root{--bg1:#e8fbff;--bg2:#d0f7ff;--muted:#134a55;--good:#0b9c6b}
+  html,body{height:100%;margin:0;background:linear-gradient(var(--bg1),var(--bg2));font-family:Inter,system-ui,Arial;color:var(--muted)}
+  .wrap{max-width:1100px;margin:14px auto;padding:12px}
+  header{display:flex;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-size:28px;text-align:center;width:100%}
+  .meta{color:#28535e;font-size:15px;text-align:left;max-width:900px;margin:8px 0 0 0;line-height: 1.5;}
+  .panel{background:#fff;padding:12px;border-radius:12px;border:1px solid rgba(6,50,60,0.04);margin-top:12px}
+  #gridWrap{border-radius:12px;overflow:hidden;margin-top:12px;display:flex;justify-content:center}
+  canvas{display:block;background:transparent;outline:none}
+  .controls{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .btn{padding:8px 12px;border-radius:8px;border:1px solid #e6eef8;background:white;cursor:pointer}
+  .small{font-size:13px;color:#395a61}
+  #directionsTitle{font-weight:700;color:#063b46}
+  #bullets{margin-top:8px;text-align:left}
+  #hint{color:var(--good);margin-top:6px;min-height:18px;text-align:left}
+  #result{margin-top:10px;padding:10px;border-radius:10px;display:none;font-weight:700}
+  #result.good{background:linear-gradient(#ecfdf5,#dff6ed);color:var(--good);border:1px solid #baf0d0}
+  .stars{display:flex;gap:6px}
+  .star{width:28px;height:28px;opacity:0.25}
+  .star.filled{opacity:1;filter:drop-shadow(0 3px 6px rgba(2,12,28,0.12))}
+  footer{margin-top:12px;text-align:center;font-size:13px;color:#385b62}
+  .right-col{width:360px}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="flex:1">
+        <h1>Pumpkin Toss</h1>
+        <div class="meta">Determine the correct rise and run movements to lead the pumpkin to the target tree, then use the arrow keys (rise first) to move the pumpkin.</div>
+      </div>
+      <div class="right-col">
+        <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:8px;gap:10px">
+          <div class="small">Level: <span id="levelBadge">1</span></div>
+          <div class="stars" title="Progress this level">
+            <svg id="s1" class="star" viewBox="0 0 24 24"><path fill="#f6c200" d="M12 .587l3.668 7.431L23 9.75l-5.5 4.787L18.336 24 12 20.201 5.664 24 7.5 14.537 2 9.75l7.332-1.732z"/></svg>
+            <svg id="s2" class="star" viewBox="0 0 24 24"><path fill="#f6c200" d="M12 .587l3.668 7.431L23 9.75l-5.5 4.787L18.336 24 12 20.201 5.664 24 7.5 14.537 2 9.75l7.332-1.732z"/></svg>
+            <svg id="s3" class="star" viewBox="0 0 24 24"><path fill="#f6c200" d="M12 .587l3.668 7.431L23 9.75l-5.5 4.787L18.336 24 12 20.201 5.664 24 7.5 14.537 2 9.75l7.332-1.732z"/></svg>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div>
+        <div id="directionsTitle">Determine the rise and run then move the pumpkin (rise first)</div>
+        <div id="bullets">
+          <div>- Determine the rise (vertical) and run (horizontal) needed to reach the target tree.</div>
+          <div>- Use up/down arrow keys to perform the rise, then left/right arrow keys to perform the run.</div>
+          <div>- Repeat the rise then run movements as needed until the pumpkin reaches the target tree.</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" data-level="1">Level 1</button>
+          <button class="btn" data-level="2" disabled>Level 2</button>
+          <!-- Level 3 removed -->
+        </div>
+      </div>
+    </div>
+
+    <div id="gridWrap" class="panel">
+      <canvas id="gameCanvas" width="940" height="720" tabindex="0"></canvas>
+    </div>
+
+    <div class="controls panel" style="align-items:center">
+      <div style="display:flex;gap:12px;align-items:center">
+        <button id="nextBtn" class="btn">Next Level ➜</button>
+        <button id="backTo1Btn" class="btn hidden">Go Back to Level 1</button>
+        <button id="newBtn" class="btn">New Problem</button>
+        <button id="resetBtn" class="btn">Reset</button>
+      </div>
+      <div class="small" style="margin-left:12px">Controls: arrow keys (rise first each cycle)</div>
+    </div>
+
+    <div class="panel">
+      <div id="hint"></div>
+      <div id="result" class="good"></div>
+
+      <div id="slopeQuestion" style="display:none;margin-top:10px;">
+        <label for="slopeInput" style="font-weight:600;">What is the slope? Type it as rise/run:</label><br/>
+        <input id="slopeInput" type="text" style="padding:6px;font-size:15px;width:120px;margin-top:6px;"/>
+        <button id="checkSlopeBtn" class="btn" style="margin-left:6px;">Check</button>
+        <div id="slopeFeedback" style="margin-top:8px;font-weight:600;"></div>
+      </div>
+    </div>
+
+    <footer>Tip: Click canvas to focus. Grid labeled from −10 to 10.</footer>
+  </div>
+
+<script>
+/* Pumpkin Toss — updated per requests:
+   - Level 3 removed
+   - Level 2: Next removed, Back-to-Level-1 added
+   - Level 2: typed slope input accepts equivalent fractions (unsimplified allowed)
+   - Feedback shows slope and any simplified form (e.g. "Slope = 2/4 = 1/2")
+   - Tree endpoint clamped to -10..10 and recomputed if cycles reduced
+*/
+
+// Canvas setup and resize
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+function resize(){
+  const rect = canvas.getBoundingClientRect();
+  const DPR = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(rect.width * DPR);
+  canvas.height = Math.floor(rect.height * DPR);
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Grid config
+const GRID_RANGE = 10;
+const P = 48; // padding
+function gridToPixel(gx, gy){
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const left = P, right = W - P, top = P, bottom = H - P;
+  const gw = right - left, gh = bottom - top;
+  const px = left + ((gx + GRID_RANGE) / (2*GRID_RANGE)) * gw;
+  const py = top + (1 - ((gy + GRID_RANGE) / (2*GRID_RANGE))) * gh;
+  return { x: px, y: py };
+}
+
+// Embedded SVG assets (kept as before)
+const pumpkinSVG = encodeURIComponent(`
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'>
+  <defs><radialGradient id='pg' cx='30%' cy='30%'><stop offset='0' stop-color='#ffd07a'/><stop offset='1' stop-color='#ff8a00'/></radialGradient></defs>
+  <g>
+    <path d='M28 60 C28 44 40 34 60 34 C80 34 92 44 92 60 C92 80 56 98 28 60 Z' fill='url(#pg)' stroke='#c36a00' stroke-width='2'/>
+    <path d='M52 40 C54 36 66 36 68 40' fill='none' stroke='#6b2f00' stroke-width='2'/>
+    <g fill='#6b2f00'>
+      <path d='M46 62 q6 6 8 0'/>
+      <path d='M66 62 q6 6 8 0'/>
+    </g>
+    <g fill='#201'>
+      <path d='M50 56 q6 -6 10 0 q-4 6 -10 0' />
+      <path d='M70 56 q6 -6 10 0 q-4 6 -10 0' />
+      <path d='M56 74 q4 6 8 0' />
+    </g>
+    <rect x='56' y='24' width='8' height='12' rx='2' fill='#5d3b17' transform='rotate(-12 60 30)'/>
+  </g>
+</svg>
+`);
+const smashedPumpkinSVG = encodeURIComponent(`
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'>
+  <g>
+    <ellipse cx='60' cy='96' rx='46' ry='10' fill='rgba(0,0,0,0.1)'/>
+    <path d='M20 70 q40 -20 80 0 q-10 30 -40 25 q-30 5 -40 -25z' fill='#ffb347' stroke='#b45309' stroke-width='2'/>
+    <circle cx='45' cy='72' r='4' fill='#432'/>
+    <circle cx='75' cy='72' r='4' fill='#432'/>
+  </g>
+</svg>
+`);
+const splatteredPumpkinSVG = encodeURIComponent(`
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'>
+  <g>
+    <ellipse cx='60' cy='100' rx='50' ry='12' fill='rgba(0,0,0,0.15)'/>
+    <path d='M10 80 q30 -25 100 0 q-20 30 -50 20 q-30 10 -50 -20z' fill='#ff7a00' stroke='#a94f04' stroke-width='2'/>
+  </g>
+</svg>
+`);
+const treeSVG = encodeURIComponent(`
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
+  <g>
+    <ellipse cx='100' cy='180' rx='60' ry='10' fill='rgba(0,0,0,0.06)'/>
+    <rect x='92' y='120' width='16' height='60' rx='4' fill='#8b5a2b' />
+    <path d='M40 110 C60 60 140 60 160 110 C140 96 60 96 40 110 Z' fill='#2ea044' stroke='#1f7a2f' stroke-width='2'/>
+  </g>
+</svg>
+`);
+
+const pumpkinURI = 'data:image/svg+xml;utf8,' + pumpkinSVG;
+const smashedPumpkinURI = 'data:image/svg+xml;utf8,' + smashedPumpkinSVG;
+const splatteredPumpkinURI = 'data:image/svg+xml;utf8,' + splatteredPumpkinSVG;
+const treeURI = 'data:image/svg+xml;utf8,' + treeSVG;
+const pumpkinImg = new Image();
+const smashedPumpkinImg = new Image();
+const splatteredPumpkinImg = new Image();
+const treeImg = new Image();
+pumpkinImg.src = pumpkinURI;
+smashedPumpkinImg.src = smashedPumpkinURI;
+splatteredPumpkinImg.src = splatteredPumpkinURI;
+treeImg.src = treeURI;
+
+let assetsLoaded = 0;
+function assetLoaded(){
+  assetsLoaded++;
+  if(assetsLoaded >= 2){
+    startProblem(); // start when images load (>=2 to tolerate one missing)
+  }
+}
+pumpkinImg.onload = assetLoaded;
+smashedPumpkinImg.onload = assetLoaded;
+splatteredPumpkinImg.onload = assetLoaded;
+treeImg.onload = assetLoaded;
+pumpkinImg.onerror = assetLoaded;
+smashedPumpkinImg.onerror = assetLoaded;
+splatteredPumpkinImg.onerror = assetLoaded;
+treeImg.onerror = assetLoaded;
+
+// WebAudio helper
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    const A = window.AudioContext || window.webkitAudioContext;
+    try { audioCtx = new A(); } catch(e){ audioCtx = null; }
+  }
+}
+function playSplat(){
+  try{
+    ensureAudio();
+    if(!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, now);
+    o.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.14, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(now); o.stop(now + 0.6);
+  }catch(e){}
+}
+
+// Game state
+let currentLevel = 1;
+let successesThisLevel = 0;
+let smashed = false;
+let startPumpkin = {x:-6, y:5};
+let pumpkin = {x:-6, y:5};
+let tree = {x:6, y:-5};
+let rise = 3, run = 4, cycles = 2;
+let stairPoints = [];
+let inRisePhase = true;
+let remainingRise = 0, remainingRun = 0;
+
+const resultBox = document.getElementById('result');
+const hintBox = document.getElementById('hint');
+const newBtn = document.getElementById('newBtn');
+const resetBtn = document.getElementById('resetBtn');
+const nextBtn = document.getElementById('nextBtn');
+const backTo1Btn = document.getElementById('backTo1Btn');
+const checkSlopeBtn = document.getElementById('checkSlopeBtn');
+
+const stars = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3')];
+
+// small helpers
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); if(!b) return a; while(b){ const t=b; b=a%b; a=t; } return a; }
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+// Ensure a coordinate is inside grid
+function clampCoord(x){ return Math.max(-GRID_RANGE, Math.min(GRID_RANGE, x)); }
+
+// --- Generation functions ---
+// genLevel1 picks startPumpkin, rise/run, cycles and computes tree; guarantees inside grid
+function genLevel1(){
+  const pairing = Math.random() < 0.5 ? 'Q2toQ4' : 'Q3toQ1';
+  if(pairing === 'Q2toQ4'){
+    startPumpkin = { x: rand(-9,-4), y: rand(3,8) };
+  } else {
+    startPumpkin = { x: rand(-9,-4), y: rand(-8,-3) };
+  }
+
+  // pick nonzero positive magnitudes then assign sign later via pairing
+  do { rise = rand(1,5); run = rand(1,5); } while(rise===0 || run===0);
+
+  // if slope = ±1, keep equal magnitude but random magnitude is already equal chance; this keeps it simple
+  if(Math.abs(rise) === Math.abs(run)){
+    const step = rand(1,5);
+    rise = step * Math.sign(rise || 1);
+    run  = step * Math.sign(run || 1);
+  }
+
+  cycles = rand(2,3);
+
+  // Determine vertical sign depending on quadrant pairing
+  const signY = pairing === 'Q2toQ4' ? -1 : 1;
+
+  // Reduce cycles if path doesn't fit in grid for those cycles
+  function fits(sx, sy, rx, ry, c){
+    const tx = sx + c*rx;
+    const ty = sy + signY*c*ry;
+    return Math.abs(tx) <= GRID_RANGE && Math.abs(ty) <= GRID_RANGE;
+  }
+  while(!fits(startPumpkin.x, startPumpkin.y, run, rise, cycles) && cycles > 1){
+    cycles--;
+  }
+
+  // Recompute tree using final cycles
+  tree = {
+    x: startPumpkin.x + cycles * run * Math.sign(run || 1),
+    y: startPumpkin.y + signY * cycles * rise * Math.sign(rise || 1)
+  };
+
+  // clamp tree and start positions to be safe
+  tree.x = clampCoord(tree.x);
+  tree.y = clampCoord(tree.y);
+  startPumpkin.x = clampCoord(startPumpkin.x);
+  startPumpkin.y = clampCoord(startPumpkin.y);
+
+  // initialize path
+  pumpkin = { x: startPumpkin.x, y: startPumpkin.y };
+  buildStairPoints();
+  inRisePhase = true;
+  remainingRise = Math.abs(rise);
+  remainingRun = Math.abs(run);
+}
+
+// Level 2 uses same generation but will hide step points until success; we reuse genLevel1 then rebuild stairPoints
+function genLevel2(){
+  genLevel1();
+
+  // rebuild stairPoints deterministically from (possibly clamped) tree & start
+  stairPoints = [];
+  let cur = { x: startPumpkin.x, y: startPumpkin.y };
+  stairPoints.push({ ...cur });
+
+  const dxSign = Math.sign(tree.x - startPumpkin.x) || 1;
+  const dySign = Math.sign(tree.y - startPumpkin.y) || 1;
+
+  // compute per-cycle steps according to absolute rise/run values
+  for (let c = 0; c < cycles; c++) {
+    for (let s = 0; s < Math.abs(rise); s++) {
+      cur = { x: cur.x, y: cur.y + dySign };
+      stairPoints.push({ ...cur });
+    }
+    for (let s = 0; s < Math.abs(run); s++) {
+      cur = { x: cur.x + dxSign, y: cur.y };
+      stairPoints.push({ ...cur });
+    }
+  }
+
+  // Ensure final target equals tree (clamped)
+  if (cur.x !== tree.x || cur.y !== tree.y) stairPoints.push({ x: tree.x, y: tree.y });
+
+  pumpkin = { x: startPumpkin.x, y: startPumpkin.y };
+  inRisePhase = true;
+  remainingRise = Math.abs(rise);
+  remainingRun = Math.abs(run);
+}
+
+// buildStairPoints for generic drawing (used by genLevel1)
+function buildStairPoints(){
+  stairPoints = [];
+  let cur = { x: startPumpkin.x, y: startPumpkin.y };
+  stairPoints.push({...cur});
+  const dxSign = Math.sign(tree.x - startPumpkin.x) || 1;
+  const dySign = Math.sign(tree.y - startPumpkin.y) || 1;
+  for(let c=0;c<cycles;c++){
+    for(let s=0;s<Math.abs(rise);s++){
+      cur = { x: cur.x, y: cur.y + dySign };
+      stairPoints.push({...cur});
+    }
+    for(let s=0;s<Math.abs(run);s++){
+      cur = { x: cur.x + dxSign, y: cur.y };
+      stairPoints.push({...cur});
+    }
+  }
+  if(cur.x !== tree.x || cur.y !== tree.y) stairPoints.push({ x: tree.x, y: tree.y });
+}
+
+// drawing helpers
+function clearCanvas(){ ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight); }
+
+function draw(){
+  clearCanvas();
+  drawBackground();
+  drawGridBox();
+  drawPathLine();
+  drawStepPoints();
+  drawTree();
+  drawPumpkin();
+  drawAxesLabels();
+}
+
+function drawBackground(){
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#e8fbff'); g.addColorStop(1,'#d0f7ff');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+
+function drawGridBox(){
+  const topLeft = gridToPixel(-GRID_RANGE, GRID_RANGE);
+  const bottomRight = gridToPixel(GRID_RANGE, -GRID_RANGE);
+  ctx.fillStyle = 'rgba(255,255,255,0.98)';
+  ctx.fillRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+
+  // grid lines
+  ctx.strokeStyle = '#e6f2f8'; ctx.lineWidth = 1;
+  for(let gx=-GRID_RANGE; gx<=GRID_RANGE; gx++){
+    const p1 = gridToPixel(gx, GRID_RANGE);
+    const p2 = gridToPixel(gx, -GRID_RANGE);
+    ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+  }
+  for(let gy=-GRID_RANGE; gy<=GRID_RANGE; gy++){
+    const p1 = gridToPixel(-GRID_RANGE, gy);
+    const p2 = gridToPixel(GRID_RANGE, gy);
+    ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+  }
+}
+
+function drawAxesLabels(){
+  const topLeft = gridToPixel(-GRID_RANGE, GRID_RANGE);
+  const bottomRight = gridToPixel(GRID_RANGE, -GRID_RANGE);
+  const origin = gridToPixel(0,0);
+  ctx.strokeStyle = '#0b3c4a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(origin.x, topLeft.y); ctx.lineTo(origin.x, bottomRight.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(topLeft.x, origin.y); ctx.lineTo(bottomRight.x, origin.y); ctx.stroke();
+
+  // labels
+  ctx.fillStyle = '#083344'; ctx.font = '12px Arial'; ctx.textAlign = 'center';
+  for(let gx=-GRID_RANGE; gx<=GRID_RANGE; gx++){
+    const p = gridToPixel(gx, 0);
+    ctx.fillText((gx).toString(), p.x, origin.y + 14);
+  }
+  ctx.textAlign = 'right';
+  for(let gy=-GRID_RANGE; gy<=GRID_RANGE; gy++){
+    if(gy===0) continue;
+    const p = gridToPixel(0, gy);
+    ctx.fillText((gy).toString(), p.x - 8, p.y + 4);
+  }
+}
+
+function drawPathLine(){
+  if(!startPumpkin || !tree) return;
+  const p1 = gridToPixel(startPumpkin.x, startPumpkin.y);
+  const p2 = gridToPixel(tree.x, tree.y);
+  ctx.strokeStyle = 'rgba(14,165,233,0.95)'; ctx.lineWidth = 3; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+}
+
+function drawStepPoints(){
+  // Always show stair step points (for both Level 1 and Level 2)
+  for (const pt of stairPoints) {
+    const p = gridToPixel(pt.x, pt.y);
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(6,125,150,0.30)';
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawTree(){
+  const p = gridToPixel(tree.x, tree.y);
+  const w = 96 * 1.8, h = 96 * 1.8;
+  ctx.save(); ctx.translate(p.x - w/2, p.y - h/2);
+  if(treeImg.complete) ctx.drawImage(treeImg, 0, 0, w, h);
+  ctx.restore();
+
+  // target bullseye
+  const targetCenter = gridToPixel(tree.x, tree.y - 0.04);
+  ctx.beginPath(); ctx.arc(targetCenter.x, targetCenter.y, 14 * 1.8, 0, Math.PI*2); ctx.fillStyle='white'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle='red'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(targetCenter.x, targetCenter.y, 7 * 1.8, 0, Math.PI*2); ctx.fillStyle='red'; ctx.fill();
+}
+
+function drawPumpkin(){
+  const p = gridToPixel(pumpkin.x, pumpkin.y);
+  const w = 56 * 1.8, h = 56 * 1.8;
+  ctx.save(); ctx.translate(p.x - w/2, p.y - h/2);
+  if (smashed) {
+    if (currentLevel === 2 && splatteredPumpkinImg.complete)
+      ctx.drawImage(splatteredPumpkinImg, 0, 0, w * 1.2, h);
+    else if (smashedPumpkinImg.complete)
+      ctx.drawImage(smashedPumpkinImg, 0, 0, w, h);
+  } else if (pumpkinImg.complete) {
+    ctx.drawImage(pumpkinImg, 0, 0, w, h);
+  }
+  ctx.restore();
+}
+
+// Keyboard handling: ignore arrow control when focus is in an input/textarea
+window.addEventListener('keydown', (e)=>{
+  if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+    // allow typing in inputs
+    return;
+  }
+
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+  // focus canvas for keyboard navigation
+  canvas.focus();
+  if(e.type === 'keydown') ensureAudio();
+  if(resultBox.style.display === 'block') return; // block movement while result showing
+  if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){ const dy = e.key === 'ArrowUp' ? 1 : -1; tryMove(0, dy); }
+  else if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ const dx = e.key === 'ArrowRight' ? 1 : -1; tryMove(dx, 0); }
+});
+
+// movement rules (rise then run)
+function tryMove(dx, dy){
+  const tx = pumpkin.x + dx, ty = pumpkin.y + dy;
+  if(tx < -GRID_RANGE || tx > GRID_RANGE || ty < -GRID_RANGE || ty > GRID_RANGE){ setHint('Out of grid bounds'); return; }
+
+  if(inRisePhase){
+    if(dx !== 0){ setHint('Finish the rise first (use ↑ or ↓).'); return; }
+    const want = Math.sign(tree.y - startPumpkin.y) || 1;
+    if(Math.sign(dy) !== want){ setHint('Move in the correct vertical direction for the rise.'); return; }
+    if(!isOnStair(tx,ty)){ setHint('That move would leave the path.'); return; }
+    pumpkin = { x: tx, y: ty };
+    remainingRise = Math.max(0, remainingRise - 1);
+    setStatus(`Rise remaining: ${remainingRise}`);
+    draw();
+    if(remainingRise <= 0){
+      inRisePhase = false;
+      remainingRun = Math.abs(run);
+      setStatus(`Now do the run: ${Math.abs(run)} step(s) horizontally.`);
+    }
+  } else {
+    if(dy !== 0){ setHint('Now do the run horizontally (use ← or →).'); return; }
+    const wantH = Math.sign(tree.x - startPumpkin.x) || 1;
+    if(Math.sign(dx) !== wantH){ setHint('Move in the correct horizontal direction for the run.'); return; }
+    if(!isOnStair(tx,ty)){ setHint('That move would leave the path.'); return; }
+    pumpkin = { x: tx, y: ty };
+    remainingRun = Math.max(0, remainingRun - 1);
+    setStatus(`Run remaining: ${remainingRun}`);
+    draw();
+    if(remainingRun <= 0){
+      inRisePhase = true;
+      remainingRise = Math.abs(rise);
+      if(pumpkin.x === tree.x && pumpkin.y === tree.y){
+        onSuccess();
+      } else {
+        setStatus('Repeat the rise then run sequence until you reach the target.');
+      }
+    }
+  }
+}
+
+function isOnStair(x,y){
+  return stairPoints.some(p => p.x === x && p.y === y);
+}
+
+function setStatus(txt){ document.getElementById('directionsTitle').textContent = txt; }
+function setHint(txt){ hintBox.textContent = txt; setTimeout(()=>{ if(hintBox.textContent === txt) hintBox.textContent = ''; }, 2500); }
+
+// Utility to format slope text: returns e.g. "Slope = 2/4 = 1/2" or "Slope = 4/2 = 2"
+function slopeTextFor(stepRise, stepRun){
+  const g = gcd(Math.abs(stepRise), Math.abs(stepRun));
+  const simpRise = stepRise / g;
+  const simpRun = stepRun / g;
+  const raw = `${stepRise}/${stepRun}`;
+  // If it simplifies to integer
+  if(Math.abs(simpRun) === 1 && Math.abs(stepRun) === Math.abs(g)){
+    // e.g. 4/2 => 2 (simpRun is ±1 so simpRise is the integer)
+    const integer = (stepRise / stepRun);
+    return `Slope = ${raw} = ${integer}`;
+  }
+  // if gcd==1 no simplification
+  if(g === 1) return `Slope = ${raw}`;
+  return `Slope = ${raw} = ${simpRise}/${simpRun}`;
+}
+
+// Normalize fraction text input like " 2 / 4 " -> {n:2,d:4} or null
+function parseFraction(str){
+  const m = str.trim().match(/^([+-]?\d+)\s*\/\s*([+-]?\d+)$/);
+  if(!m) return null;
+  const n = parseInt(m[1],10), d = parseInt(m[2],10);
+  if(d === 0) return null;
+  return { n, d };
+}
+
+// Check equivalence of two fractions n1/d1 == n2/d2 using cross-multiplication
+function fractionsEquivalent(n1,d1,n2,d2){
+  return n1 * d2 === n2 * d1;
+}
+
+// When player reaches target
+function onSuccess(){
+  // Compute signed rise/run relative to startPumpkin
+  const stepRise = (tree.y > startPumpkin.y) ? Math.abs(rise) : -Math.abs(rise);
+  const stepRun  = (tree.x > startPumpkin.x) ? Math.abs(run) : -Math.abs(run);
+  const g = gcd(Math.abs(stepRise), Math.abs(stepRun));
+  const simpRise = stepRise / g;
+  const simpRun  = stepRun / g;
+
+  smashed = true;
+  draw(); drawDashedStairs();
+  playSplat();
+
+  // update stars
+  successesThisLevel++;
+  if(successesThisLevel <= stars.length) stars[successesThisLevel - 1].classList.add('filled');
+
+  // Format slope text for display
+  const slopeDisplay = slopeTextFor(stepRise, stepRun);
+
+  // LEVEL 1 behavior
+  if(currentLevel === 1){
+    resultBox.textContent = `Great throw! Rise = ${stepRise}, Run = ${Math.abs(stepRun)} → ${slopeDisplay}`;
+    resultBox.className = 'good';
+    resultBox.style.display = 'block';
+    setStatus('Nice! Review the feedback, then click "New Problem" to continue.');
+    // Auto-advance after 3 successes from level 1 -> level 2
+    if(successesThisLevel === 3){
+      setTimeout(()=>{ goToLevel(2); }, 6000);
+    }
+  }
+
+  // LEVEL 2 behavior: typed slope question
+  else if(currentLevel === 2){
+    resultBox.textContent = `Great throw! Rise = ${stepRise}, Run = ${Math.abs(stepRun)}`;
+    resultBox.className = 'good';
+    resultBox.style.display = 'block';
+    setStatus('Now, determine the slope as rise/run (type a fraction like 4/2 or -1/2 or -4/1 or 1/1).');
+
+    // show question box
+    const slopeBox = document.getElementById('slopeQuestion');
+    slopeBox.style.display = 'block';
+    document.getElementById('slopeInput').value = '';
+    document.getElementById('slopeFeedback').textContent = '';
+
+    // closure values used for checking
+    const correctNum = stepRise;
+    const correctDen = stepRun;
+
+    // when check button clicked, accept any equivalent fraction (unsimplified allowed)
+    checkSlopeBtn.onclick = () => {
+      const userRaw = document.getElementById('slopeInput').value || '';
+      const fb = document.getElementById('slopeFeedback');
+      const f = parseFraction(userRaw);
+      if(!f){
+        fb.textContent = 'Please enter a fraction like 4/2 or -1/2 or -4/1 or 1/1.';
+        fb.style.color = '#b91c1c';
+        return;
+      }
+      // compare equivalence: user.n / user.d == correctNum / correctDen
+      if(fractionsEquivalent(f.n, f.d, correctNum, correctDen)){
+        fb.textContent = '✅ Great job determining the slope!';
+        fb.style.color = 'green';
+      } else {
+        // prepare simplified representation to show helpful feedback
+        const g2 = gcd(Math.abs(correctNum), Math.abs(correctDen));
+        const simpN = correctNum / g2;
+        const simpD = correctDen / g2;
+        const simpText = (Math.abs(simpD) === 1) ? (correctNum/correctDen).toString() : `${simpN}/${simpD}`;
+        fb.textContent = `❌ Sorry, the correct slope is ${correctNum}/${correctDen}` +
+          ( (simpText !== `${correctNum}/${correctDen}`) ? ` which simplifies to ${simpText}` : '');
+        fb.style.color = '#b91c1c';
+      }
+    };
+
+    // For Level 2: do NOT auto-advance after 3 successes. Instead show message with options
+    if(successesThisLevel === 3){
+      // show message appended in slopeFeedback area so user sees options
+      const fb = document.getElementById('slopeFeedback');
+      fb.textContent = 'You can continue with more Level 2 problems, go back to Level 1, or close the game and return to Amplify.';
+      fb.style.color = '#083344';
+    }
+  }
+}
+
+// show dashed stair overlay and markers
+function drawDashedStairs(){
+  ctx.setLineDash([6,4]);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(6,125,150,0.95)';
+  ctx.beginPath();
+  for(let i=0;i<stairPoints.length;i++){
+    const p = gridToPixel(stairPoints[i].x, stairPoints[i].y);
+    if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for(const pt of stairPoints){
+    const p = gridToPixel(pt.x, pt.y);
+    ctx.beginPath(); ctx.fillStyle='rgba(6,125,150,0.95)'; ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fill();
+  }
+}
+
+// UI buttons
+newBtn.addEventListener('click', ()=>{ startProblem(); });
+resetBtn.addEventListener('click', ()=>{ resetToStart(); });
+
+// Next button: only used to go from Level 1 -> Level 2
+nextBtn.addEventListener('click', ()=>{
+  if(currentLevel === 1){
+    goToLevel(2);
+  }
+});
+
+// Back to Level 1 button: visible only when currentLevel === 2
+backTo1Btn.addEventListener('click', ()=>{
+  goToLevel(1);
+});
+
+// level selector buttons (top)
+document.querySelectorAll('button[data-level]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const level = parseInt(btn.dataset.level,10);
+    if(!isNaN(level)) goToLevel(level);
+  });
+});
+
+// start/reset logic
+function startProblem(){
+  smashed = false;
+  resultBox.style.display = 'none';
+  hintBox.textContent = '';
+  document.getElementById('slopeQuestion').style.display = 'none';
+  // choose generation by level
+  if(currentLevel === 1) genLevel1();
+  else if(currentLevel === 2) genLevel2();
+
+  // ensure tree inside grid (safety)
+  tree.x = clampCoord(tree.x);
+  tree.y = clampCoord(tree.y);
+
+  pumpkin = { x: startPumpkin.x, y: startPumpkin.y };
+  inRisePhase = true;
+  remainingRise = Math.abs(rise);
+  remainingRun = Math.abs(run);
+
+  // Update UI elements visibility per currentLevel
+  updateUIForLevel();
+
+  setStatus('Determine the rise and run then move the pumpkin (rise first)');
+  draw();
+  canvas.focus();
+}
+
+function resetToStart(){
+  smashed = false;
+  pumpkin = { x: startPumpkin.x, y: startPumpkin.y };
+  inRisePhase = true;
+  remainingRise = Math.abs(rise);
+  remainingRun = Math.abs(run);
+  resultBox.style.display = 'none';
+  setStatus('Determine the rise and run then move the pumpkin (rise first)');
+  draw();
+}
+
+// level switcher
+function goToLevel(level){
+  // Only levels 1 and 2 allowed
+  if(level !== 1 && level !== 2) return;
+  currentLevel = level;
+  successesThisLevel = 0;
+  stars.forEach(s => s.classList.remove('filled'));
+  document.getElementById('levelBadge').textContent = level;
+  startProblem();
+}
+
+// UI update function to show/hide Next and Back buttons appropriately
+function updateUIForLevel(){
+  if(currentLevel === 1){
+    nextBtn.classList.remove('hidden');
+    backTo1Btn.classList.add('hidden');
+    // top buttons
+    document.querySelectorAll('button[data-level]').forEach(btn=>{
+      btn.disabled = false;
+      if(parseInt(btn.dataset.level,10) === 1) btn.disabled = true;
+    });
+  } else if(currentLevel === 2){
+    nextBtn.classList.add('hidden'); // no Next in level 2
+    backTo1Btn.classList.remove('hidden'); // show Go Back button
+    document.querySelectorAll('button[data-level]').forEach(btn=>{
+      btn.disabled = false;
+      if(parseInt(btn.dataset.level,10) === 2) btn.disabled = true;
+    });
+  }
+}
+
+// initial startup fallback
+setTimeout(()=>{ if(assetsLoaded < 2) startProblem(); }, 700);
+
+// allow clicking canvas to focus (and resume audio on user gesture)
+canvas.addEventListener('pointerdown', ()=>{
+  canvas.focus();
+  ensureAudio();
+});
+</script>
+</body>
+</html>
